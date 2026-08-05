@@ -1,0 +1,22 @@
+# Environment secrets — never commit
+.env
+*.env
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environment
+venv/
+.venv/
+env/
+
+# Distribution / build
+dist/
+build/
+*.egg-info/
+
+# OS artefacts
+.DS_Store
+Thumbs.db
