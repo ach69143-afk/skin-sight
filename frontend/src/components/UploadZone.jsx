@@ -42,7 +42,7 @@ export default function UploadZone({
     <div className="bg-white border border-gray-100 rounded-xl p-6 shadow-sm">
       {/* Header */}
       <div className="flex items-center gap-3 mb-5">
-        <span className="text-xs font-semibold text-teal-600 tracking-widest uppercase">
+        <span className="text-xs font-semibold text-[#164176] tracking-widest uppercase">
           Step 01
         </span>
         <div className="flex-1 h-px bg-gray-100" />
@@ -58,13 +58,13 @@ export default function UploadZone({
       {!file ? (
         <div
           className="flex flex-col items-center justify-center border-2 border-dashed border-gray-200
-                     rounded-xl p-10 bg-gray-50 hover:bg-teal-50/40 hover:border-teal-300
+                     rounded-xl p-10 bg-gray-50 hover:bg-blue-50/40 hover:border-[#164176]
                      transition-colors cursor-pointer"
           onDragOver={handleDragOver}
           onDrop={handleDrop}
           onClick={() => fileInputRef.current?.click()}
         >
-          <svg className="w-10 h-10 mb-3 text-teal-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <svg className="w-10 h-10 mb-3 text-[#164176]" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
           </svg>
           <p className="text-sm font-semibold text-gray-600 mb-1">Click or drag image here</p>
@@ -106,8 +106,8 @@ export default function UploadZone({
               onClick={onAnalyze}
               disabled={isLoading}
               id="analyze-btn"
-              className="flex-1 px-4 py-2.5 text-sm font-semibold text-white bg-teal-600 rounded-lg
-                         hover:bg-teal-700 transition-colors disabled:opacity-50 flex items-center justify-center gap-2 shadow-sm"
+              className="flex-1 px-4 py-2.5 text-sm font-semibold text-white bg-[#0b2540] rounded-lg
+                         hover:bg-[#10335c] transition-colors disabled:opacity-50 flex items-center justify-center gap-2 shadow-sm"
             >
               {isLoading ? (
                 <>

@@ -76,6 +76,18 @@ class SkinCancerPredictor:
             best_local_idx = int(torch.argmax(allowed_probs).item())
             subtype_idx = allowed_indices[best_local_idx]
 
+            k = min(3, len(allowed_indices))
+            topk_probs, topk_local_indices = torch.topk(allowed_probs, k)
+            top3_subtypes = []
+            for prob, local_idx in zip(topk_probs, topk_local_indices):
+                idx = allowed_indices[int(local_idx.item())]
+                code = DX_CLASSES[idx]
+                top3_subtypes.append({
+                    "subtype_code": code,
+                    "subtype_name": DX_FULL_NAMES.get(code, code),
+                    "subtype_confidence": round(float(prob.item()), 4)
+                })
+
         subtype_code = DX_CLASSES[subtype_idx]
         subtype_confidence = float(multi_probs[subtype_idx].item())
 
@@ -110,6 +122,7 @@ class SkinCancerPredictor:
             "subtype_name": DX_FULL_NAMES.get(subtype_code, subtype_code),
             "subtype_confidence": round(subtype_confidence, 4),
             "subtype_is_malignant_category": subtype_code in MALIGNANT_DX,
+            "top3_subtypes": top3_subtypes,
             "risk_level": risk_level,           # "low" | "borderline" | "high"
             "recommendation": recommendation,   # rule-based; hand this to the LLM agent as context, don't let it override the number
             "cleaned_image_base64": _pil_to_base64(cleaned_image),

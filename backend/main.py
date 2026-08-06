@@ -287,6 +287,11 @@ SUBTYPE_DEFS = {
 }
 
 class ReportRequest(BaseModel):
+    patient_id: str
+    patient_name: str
+    age: str
+    gender: str
+    date: str
     p_malignant: float
     subtype: str
     subtype_confidence: float
@@ -373,14 +378,46 @@ async def generate_report(body: ReportRequest):
     
     y = height - 50
     
-    # Header
-    c.setFont("Helvetica-Bold", 16)
-    c.drawString(50, y, "Skin Sight — Lesion Analysis Report")
-    c.setFont("Helvetica", 10)
-    c.drawString(50, y - 15, f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-    y -= 50
+    # Header Background
+    c.setFillColorRGB(0.043, 0.145, 0.251)
+    c.rect(0, height - 60, width, 60, fill=True, stroke=False)
+    c.setFillColorRGB(1, 1, 1)
     
-    # Base64 Images decoding
+    c.setFont("Helvetica-Bold", 16)
+    c.drawString(50, height - 35, "Skin Sight")
+    c.setFont("Helvetica", 10)
+    c.drawString(width - 200, height - 35, f"Generated: {datetime.now().strftime('%Y-%m-%d')}")
+    
+    c.setFillColorRGB(0, 0, 0)
+    y = height - 100
+    
+    # Patient Information
+    c.setFillColorRGB(0.043, 0.145, 0.251)
+    c.rect(50, y - 5, width - 100, 20, fill=True, stroke=False)
+    c.setFillColorRGB(1, 1, 1)
+    c.setFont("Helvetica-Bold", 12)
+    c.drawString(55, y, "Patient Information")
+    c.setFillColorRGB(0, 0, 0)
+    y -= 25
+    
+    c.setFont("Helvetica", 10)
+    c.drawString(50, y, f"Patient ID: {body.patient_id}")
+    c.drawString(250, y, f"Name: {body.patient_name}")
+    y -= 15
+    c.drawString(50, y, f"Age: {body.age}")
+    c.drawString(150, y, f"Gender: {body.gender}")
+    c.drawString(250, y, f"Date: {body.date}")
+    y -= 35
+    
+    # Visual Analysis (Images)
+    c.setFillColorRGB(0.043, 0.145, 0.251)
+    c.rect(50, y - 5, width - 100, 20, fill=True, stroke=False)
+    c.setFillColorRGB(1, 1, 1)
+    c.setFont("Helvetica-Bold", 12)
+    c.drawString(55, y, "Visual Analysis")
+    c.setFillColorRGB(0, 0, 0)
+    y -= 25
+
     try:
         def get_b64(s):
             return s.split(",")[1] if s.startswith("data:image") else s
@@ -397,24 +434,32 @@ async def generate_report(body: ReportRequest):
     except Exception as e:
         y -= 20 # Image generation failed, skip silently
         
-    # Results Table
+    # AI Diagnostic Result
+    c.setFillColorRGB(0.043, 0.145, 0.251)
+    c.rect(50, y - 5, width - 100, 20, fill=True, stroke=False)
+    c.setFillColorRGB(1, 1, 1)
     c.setFont("Helvetica-Bold", 12)
-    c.drawString(50, y, "Analysis Results")
-    y -= 20
+    c.drawString(55, y, "AI Diagnostic Result & Subtype Probability")
+    c.setFillColorRGB(0, 0, 0)
+    y -= 25
     
     c.setFont("Helvetica", 10)
     is_malig = "Malignant" if body.p_malignant >= 0.5 else "Benign"
-    c.drawString(50, y, f"Binary Classification: {is_malig} (Malignancy Probability: {body.p_malignant:.1%})")
+    c.drawString(50, y, f"Classification: {is_malig} (Confidence: {body.p_malignant:.1%})")
     y -= 15
     c.drawString(50, y, f"Subtype: {body.subtype} (Confidence: {body.subtype_confidence:.1%})")
     y -= 15
     c.drawString(50, y, f"Risk Level: {body.risk_level.title()}")
-    y -= 30
+    y -= 35
     
-    # Narrative
+    # Clinical Interpretation
+    c.setFillColorRGB(0.043, 0.145, 0.251)
+    c.rect(50, y - 5, width - 100, 20, fill=True, stroke=False)
+    c.setFillColorRGB(1, 1, 1)
     c.setFont("Helvetica-Bold", 12)
-    c.drawString(50, y, "Narrative Summary")
-    y -= 20
+    c.drawString(55, y, "Clinical Interpretation")
+    c.setFillColorRGB(0, 0, 0)
+    y -= 25
     
     c.setFont("Helvetica", 10)
     import textwrap
@@ -423,27 +468,36 @@ async def generate_report(body: ReportRequest):
         for split_line in line.split('\n'):
             c.drawString(50, y, split_line.strip())
             y -= 15
-            if y < 50:
+            if y < 80:
                 c.showPage()
                 c.setFont("Helvetica", 10)
                 y = height - 50
-    y -= 15
-            
-    # Subtype Description
-    subtype_text = SUBTYPE_DEFS.get(body.subtype, "No description available for this subtype.")
-    c.setFont("Helvetica-Bold", 12)
-    c.drawString(50, y, f"About {body.subtype}")
     y -= 20
+            
+    # Recommendation
+    c.setFillColorRGB(0.043, 0.145, 0.251)
+    c.rect(50, y - 5, width - 100, 20, fill=True, stroke=False)
+    c.setFillColorRGB(1, 1, 1)
+    c.setFont("Helvetica-Bold", 12)
+    c.drawString(55, y, "Recommendation & Subtype Info")
+    c.setFillColorRGB(0, 0, 0)
+    y -= 25
     
     c.setFont("Helvetica", 10)
+    subtype_text = SUBTYPE_DEFS.get(body.subtype, "No description available for this subtype.")
     lines2 = textwrap.wrap(subtype_text, width=100)
     for line in lines2:
         c.drawString(50, y, line)
         y -= 15
-        if y < 50:
+        if y < 80:
             c.showPage()
             c.setFont("Helvetica", 10)
             y = height - 50
+            
+    # Disclaimer at bottom
+    c.setFont("Helvetica-Oblique", 8)
+    c.setFillColorRGB(0.5, 0.5, 0.5)
+    c.drawString(50, 30, "Research prototype — not a medical device. Not a substitute for professional medical advice.")
 
     c.save()
     pdf_bytes = pdf_buffer.getvalue()
