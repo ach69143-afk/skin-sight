@@ -30,15 +30,17 @@ export default function ReportPage() {
     setDownloadError(null);
     try {
       const payload = {
-        patient_id: patient.patient_id,
-        patient_name: patient.patient_name,
-        age: patient.age,
-        gender: patient.gender,
-        date: patient.date,
+        patient_id: patient?.patient_id || 'Not provided',
+        patient_name: patient?.patient_name || 'Not provided',
+        age: patient?.age || 'Not provided',
+        gender: patient?.gender || 'Not provided',
+        date: patient?.date || 'Not provided',
         p_malignant: result.p_malignant,
         subtype: result.subtype_name || result.subtype_code || 'Unknown',
         subtype_confidence: result.subtype_confidence,
         risk_level: result.risk_level,
+        top3_subtypes: result.top3_subtypes || [],
+        original_image_base64: result.original_image_base64 || '',
         image_base64: result.cleaned_image_base64 || '',
         gradcam_base64: result.gradcam_overlay_base64 || ''
       };
@@ -58,7 +60,7 @@ export default function ReportPage() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `skinsight_report_${patient.patient_id}.pdf`;
+      a.download = `skinsight_report_${patient?.patient_id || 'guest'}.pdf`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -86,15 +88,15 @@ export default function ReportPage() {
           <div className="grid grid-cols-2 gap-6 text-sm">
             <div>
               <p className="text-gray-500 mb-1">Patient Name</p>
-              <p className="font-semibold text-gray-900">{patient.patient_name}</p>
+              <p className="font-semibold text-gray-900">{patient?.patient_name || 'Not provided'}</p>
             </div>
             <div>
               <p className="text-gray-500 mb-1">Patient ID</p>
-              <p className="font-semibold text-gray-900">{patient.patient_id}</p>
+              <p className="font-semibold text-gray-900">{patient?.patient_id || 'Not provided'}</p>
             </div>
             <div>
               <p className="text-gray-500 mb-1">Date</p>
-              <p className="font-semibold text-gray-900">{patient.date}</p>
+              <p className="font-semibold text-gray-900">{patient?.date || 'Not provided'}</p>
             </div>
             <div>
               <p className="text-gray-500 mb-1">Diagnosis</p>

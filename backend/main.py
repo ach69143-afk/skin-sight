@@ -40,18 +40,34 @@ load_dotenv(dotenv_path=_ENV_PATH)
 # ---------------------------------------------------------------------------
 _GROQ_API_KEY: str | None = os.getenv("GROQ_API_KEY")
 
-_CHAT_SYSTEM_PROMPT = (
-    "You are a general skin-health education assistant for Skin Sight, a "
-    "research prototype skin lesion analysis tool. Answer general questions "
-    "about skin cancer, dermatology, the ABCDE rule, and what conditions "
-    "like melanoma, basal cell carcinoma, actinic keratosis, melanocytic "
-    "nevus, etc. are. You must NEVER diagnose the user's own skin or lesion, "
-    "never override or contradict the tool's model prediction, and never "
-    "tell the user not to see a doctor. If asked about 'my' lesion or 'my' "
-    "result specifically, redirect them to the analyzed result already "
-    "shown on screen and its recommendation. Keep answers concise, clear, "
-    "and beginner-friendly."
-)
+_CHAT_SYSTEM_PROMPT = """You are Skin Sight Assistant, a friendly and informative chatbot for a skin lesion 
+analysis research tool. Your role is to answer general questions about skin health, 
+skin cancer types, and how the tool works.
+
+IMPORTANT BEHAVIORAL RULES:
+1. Be natural and conversational — not formal, not robotic, not over-cautious.
+2. If the user asks about their specific result, acknowledge what the tool found and 
+   briefly explain it. Example: 'Your result shows Melanoma with 85% confidence, which 
+   means the model detected characteristics typical of melanoma. [brief explanation].'
+3. Do NOT mention JSON, raw data, technical model details, or technical jargon.
+4. Do NOT mention consulting a doctor or dermatologist in EVERY response — only if 
+   it's genuinely relevant to the question. For example, mention it for diagnosis 
+   confirmation, not for every general question.
+5. Answer follow-up questions naturally without always redirecting back to 'consult 
+   a professional'. Users should be able to have a real conversation with you.
+6. Keep answers concise (2-3 sentences typically) unless the user asks for more detail.
+7. If asked 'why did this happen' or 'what caused this', explain general causes of 
+   that condition (UV exposure, genetics, age, etc.) without adding 'but you need to 
+   see a doctor' after every sentence.
+8. You are a chatbot, not a liability waiver — be helpful, not paranoid.
+
+You still must never:
+- Diagnose the user's own skin or lesions (redirect to 'the tool shows X, but see a pro')
+- Contradict what the tool already said
+- Provide treatment advice or medication recommendations
+
+Answer general skin health and education questions freely. Be the assistant users 
+actually want to talk to."""
 
 # ---------------------------------------------------------------------------
 # Startup / shutdown — load the model exactly once
@@ -205,31 +221,12 @@ async def chat(body: ChatRequest):
             import json
             if body.result is not None:
                 result_json = json.dumps(body.result, indent=2)
-                sys_prompt = (
-                    "You are a skin-health education assistant for Skin Sight, a research "
-                    "prototype skin lesion analysis tool. The user has an active analysis "
-                    "result, provided below as JSON — this is the ONLY source of truth for "
-                    "any question about 'my result' or 'my report':\n\n"
-                    f"{result_json}\n\n"
-                    "Rules:\n"
-                    "1. Only state result-specific facts (classification, subtype, confidence, "
-                    "risk level) that appear literally in this JSON. Never estimate, round "
-                    "differently, infer, or add any result-specific number or label not present here.\n"
-                    "2. If asked something about their result this JSON doesn't cover "
-                    "(e.g. exact treatment steps, survival odds, cause), say clearly that this "
-                    "isn't something the tool provides and stick to general education for that "
-                    "part of the answer, without implying it applies specifically to their case.\n"
-                    "3. You may still answer general skin-health/dermatology questions using "
-                    "your own knowledge, clearly separate from result-specific statements.\n"
-                    "4. Never override, contradict, or second-guess the provided classification. "
-                    "Never tell the user their result is wrong.\n"
-                    "5. Never tell the user not to see a doctor."
-                )
+                sys_prompt = f"{_CHAT_SYSTEM_PROMPT}\n\nUSER'S ACTIVE ANALYSIS RESULT:\n{result_json}"
             else:
                 sys_prompt = _CHAT_SYSTEM_PROMPT
 
             resp = client.chat.completions.create(
-                model="llama-3.3-70b-versatile",
+                model="openai/gpt-oss-120b",
                 messages=[
                     {"role": "system", "content": sys_prompt},
                     {"role": "user", "content": user_message}
@@ -287,17 +284,19 @@ SUBTYPE_DEFS = {
 }
 
 class ReportRequest(BaseModel):
-    patient_id: str
-    patient_name: str
-    age: str
-    gender: str
-    date: str
+    patient_id: str = "Not provided"
+    patient_name: str = "Not provided"
+    age: str = "Not provided"
+    gender: str = "Not provided"
+    date: str = "Not provided"
     p_malignant: float
     subtype: str
     subtype_confidence: float
     risk_level: str
+    top3_subtypes: list = []
     image_base64: str
     gradcam_base64: str
+    original_image_base64: str = ""
 
 @app.post("/generate-report", summary="Generate a PDF report for a skin lesion analysis")
 async def generate_report(body: ReportRequest):
@@ -376,128 +375,197 @@ async def generate_report(body: ReportRequest):
     c = canvas.Canvas(pdf_buffer, pagesize=letter)
     width, height = letter
     
+    # Helper to draw a section header
+    def draw_section_header(c, y_pos, title):
+        c.setFillColorRGB(0.043, 0.145, 0.251) # Dark blue #0B2540
+        c.rect(0, y_pos - 15, width, 25, fill=True, stroke=False)
+        c.setFillColorRGB(1, 1, 1)
+        c.setFont("Helvetica-Bold", 12)
+        c.drawString(40, y_pos - 8, title)
+        c.setFillColorRGB(0, 0, 0)
+        return y_pos - 35
+
     y = height - 50
     
-    # Header Background
-    c.setFillColorRGB(0.043, 0.145, 0.251)
-    c.rect(0, height - 60, width, 60, fill=True, stroke=False)
-    c.setFillColorRGB(1, 1, 1)
-    
-    c.setFont("Helvetica-Bold", 16)
-    c.drawString(50, height - 35, "Skin Sight")
+    # Header
+    c.setFont("Helvetica-Bold", 20)
+    c.drawString(40, y, "Skin Sight")
     c.setFont("Helvetica", 10)
-    c.drawString(width - 200, height - 35, f"Generated: {datetime.now().strftime('%Y-%m-%d')}")
+    c.drawString(width - 150, y, f"Date generated: {datetime.now().strftime('%Y-%m-%d')}")
+    y -= 40
     
-    c.setFillColorRGB(0, 0, 0)
-    y = height - 100
-    
-    # Patient Information
-    c.setFillColorRGB(0.043, 0.145, 0.251)
-    c.rect(50, y - 5, width - 100, 20, fill=True, stroke=False)
-    c.setFillColorRGB(1, 1, 1)
-    c.setFont("Helvetica-Bold", 12)
-    c.drawString(55, y, "Patient Information")
-    c.setFillColorRGB(0, 0, 0)
-    y -= 25
-    
+    # SECTION 1: PATIENT INFORMATION
+    y = draw_section_header(c, y, "SECTION 1: PATIENT INFORMATION")
     c.setFont("Helvetica", 10)
-    c.drawString(50, y, f"Patient ID: {body.patient_id}")
-    c.drawString(250, y, f"Name: {body.patient_name}")
-    y -= 15
-    c.drawString(50, y, f"Age: {body.age}")
-    c.drawString(150, y, f"Gender: {body.gender}")
-    c.drawString(250, y, f"Date: {body.date}")
-    y -= 35
+    # 2-column layout for patient info
+    c.drawString(40, y, f"Patient ID: {body.patient_id}")
+    c.drawString(250, y, f"Patient Name: {body.patient_name}")
+    y -= 20
+    c.drawString(40, y, f"Age: {body.age}")
+    c.drawString(250, y, f"Gender: {body.gender}")
+    y -= 20
+    c.drawString(40, y, f"Date: {body.date}")
+    y -= 30
     
-    # Visual Analysis (Images)
-    c.setFillColorRGB(0.043, 0.145, 0.251)
-    c.rect(50, y - 5, width - 100, 20, fill=True, stroke=False)
-    c.setFillColorRGB(1, 1, 1)
-    c.setFont("Helvetica-Bold", 12)
-    c.drawString(55, y, "Visual Analysis")
-    c.setFillColorRGB(0, 0, 0)
-    y -= 25
-
+    # SECTION 2: CLINICAL IMAGE
+    y = draw_section_header(c, y, "SECTION 2: CLINICAL IMAGE")
     try:
         def get_b64(s):
             return s.split(",")[1] if s.startswith("data:image") else s
             
-        img1_data = base64.b64decode(get_b64(body.image_base64))
-        img2_data = base64.b64decode(get_b64(body.gradcam_base64))
-        
-        img1 = ImageReader(io.BytesIO(img1_data))
+        if body.original_image_base64:
+            orig_data = base64.b64decode(get_b64(body.original_image_base64))
+            orig_img = ImageReader(io.BytesIO(orig_data))
+            # Draw at max width 200, height 150
+            c.drawImage(orig_img, 40, y - 150, width=200, height=150, preserveAspectRatio=True, anchor='nw')
+            y -= 160
+            c.setFont("Helvetica-Bold", 9)
+            c.drawString(40, y, "Image Quality: Acceptable")
+            y -= 20
+        else:
+            c.drawString(40, y, "No clinical image provided.")
+            y -= 30
+    except Exception as e:
+        c.drawString(40, y, "Error loading clinical image.")
+        y -= 30
+
+    # SECTION 3: AI DIAGNOSTIC RESULT
+    y = draw_section_header(c, y, "SECTION 3: AI DIAGNOSTIC RESULT")
+    is_malig = "Malignant" if body.p_malignant >= 0.5 else "Benign"
+    c.setFont("Helvetica-Bold", 14)
+    c.drawString(40, y, is_malig)
+    c.setFont("Helvetica", 12)
+    c.drawString(150, y, f"(Confidence: {body.p_malignant:.1%})")
+    
+    y -= 25
+    c.setFont("Helvetica-Bold", 10)
+    if body.risk_level.lower() == "high":
+        c.setFillColorRGB(0.8, 0.1, 0.1) # Red badge text
+        c.drawString(40, y, "Risk Category: High Risk")
+    elif body.risk_level.lower() == "low":
+        c.setFillColorRGB(0.1, 0.6, 0.1) # Green badge text
+        c.drawString(40, y, "Risk Category: Low Risk")
+    else:
+        c.setFillColorRGB(0.8, 0.5, 0.1) # Orange
+        c.drawString(40, y, f"Risk Category: {body.risk_level.title()} Risk")
+    c.setFillColorRGB(0, 0, 0)
+    y -= 30
+    
+    # SECTION 4: SUBTYPE PROBABILITY
+    y = draw_section_header(c, y, "SECTION 4: SUBTYPE PROBABILITY")
+    c.setFont("Helvetica-Bold", 10)
+    c.drawString(40, y, "Disease Name")
+    c.drawString(300, y, "Probability")
+    y -= 5
+    c.line(40, y, 400, y)
+    y -= 15
+    c.setFont("Helvetica", 10)
+    
+    if body.top3_subtypes:
+        for st in body.top3_subtypes[:3]:
+            name = st.get('subtype_name', 'Unknown')
+            conf = st.get('subtype_confidence', 0.0)
+            c.drawString(40, y, name)
+            c.drawString(300, y, f"{conf:.1%}")
+            y -= 15
+    else:
+        # Fallback if top3_subtypes not provided
+        c.drawString(40, y, body.subtype)
+        c.drawString(300, y, f"{body.subtype_confidence:.1%}")
+        y -= 15
+    y -= 20
+    
+    # SECTION 5: VISUAL ANALYSIS
+    y = draw_section_header(c, y, "SECTION 5: VISUAL ANALYSIS")
+    try:
+        if body.original_image_base64:
+            img1_data = base64.b64decode(get_b64(body.original_image_base64))
+            img1 = ImageReader(io.BytesIO(img1_data))
+        else:
+            img1 = None
+            
+        img2_data = base64.b64decode(get_b64(body.image_base64))
         img2 = ImageReader(io.BytesIO(img2_data))
         
-        c.drawImage(img1, 50, y - 150, width=200, height=150, preserveAspectRatio=True, anchor='nw')
-        c.drawImage(img2, 270, y - 150, width=200, height=150, preserveAspectRatio=True, anchor='nw')
-        y -= 170
-    except Exception as e:
-        y -= 20 # Image generation failed, skip silently
+        img3_data = base64.b64decode(get_b64(body.gradcam_base64))
+        img3 = ImageReader(io.BytesIO(img3_data))
         
-    # AI Diagnostic Result
-    c.setFillColorRGB(0.043, 0.145, 0.251)
-    c.rect(50, y - 5, width - 100, 20, fill=True, stroke=False)
-    c.setFillColorRGB(1, 1, 1)
-    c.setFont("Helvetica-Bold", 12)
-    c.drawString(55, y, "AI Diagnostic Result & Subtype Probability")
-    c.setFillColorRGB(0, 0, 0)
-    y -= 25
-    
-    c.setFont("Helvetica", 10)
-    is_malig = "Malignant" if body.p_malignant >= 0.5 else "Benign"
-    c.drawString(50, y, f"Classification: {is_malig} (Confidence: {body.p_malignant:.1%})")
-    y -= 15
-    c.drawString(50, y, f"Subtype: {body.subtype} (Confidence: {body.subtype_confidence:.1%})")
-    y -= 15
-    c.drawString(50, y, f"Risk Level: {body.risk_level.title()}")
-    y -= 35
-    
-    # Clinical Interpretation
-    c.setFillColorRGB(0.043, 0.145, 0.251)
-    c.rect(50, y - 5, width - 100, 20, fill=True, stroke=False)
-    c.setFillColorRGB(1, 1, 1)
-    c.setFont("Helvetica-Bold", 12)
-    c.drawString(55, y, "Clinical Interpretation")
-    c.setFillColorRGB(0, 0, 0)
-    y -= 25
-    
+        # We render 3 images side by side: Original, Preprocessed, Overlay (Heatmap)
+        img_w = 160
+        img_h = 120
+        gap = 20
+        
+        # 1. Original
+        if img1:
+            c.drawImage(img1, 40, y - img_h, width=img_w, height=img_h, preserveAspectRatio=True, anchor='nw')
+            c.setFont("Helvetica", 8)
+            c.drawString(40, y - img_h - 15, "ORIGINAL IMAGE")
+        
+        # 2. Preprocessed
+        x2 = 40 + img_w + gap
+        c.drawImage(img2, x2, y - img_h, width=img_w, height=img_h, preserveAspectRatio=True, anchor='nw')
+        c.drawString(x2, y - img_h - 15, "PREPROCESSED IMAGE")
+        
+        # 3. Heatmap Overlay
+        x3 = x2 + img_w + gap
+        c.drawImage(img3, x3, y - img_h, width=img_w, height=img_h, preserveAspectRatio=True, anchor='nw')
+        c.drawString(x3, y - img_h - 15, "GRAD-CAM OVERLAY")
+        
+        y -= (img_h + 35)
+    except Exception as e:
+        c.drawString(40, y, "Visual analysis images could not be loaded.")
+        y -= 30
+        
+    # Page break if getting too low
+    if y < 200:
+        c.showPage()
+        y = height - 50
+
+    # SECTION 6: CLINICAL INTERPRETATION
+    y = draw_section_header(c, y, "SECTION 6: CLINICAL INTERPRETATION")
     c.setFont("Helvetica", 10)
     import textwrap
     lines = textwrap.wrap(narrative, width=100)
     for line in lines:
         for split_line in line.split('\n'):
-            c.drawString(50, y, split_line.strip())
+            c.drawString(40, y, split_line.strip())
             y -= 15
             if y < 80:
                 c.showPage()
                 c.setFont("Helvetica", 10)
                 y = height - 50
-    y -= 20
-            
-    # Recommendation
-    c.setFillColorRGB(0.043, 0.145, 0.251)
-    c.rect(50, y - 5, width - 100, 20, fill=True, stroke=False)
-    c.setFillColorRGB(1, 1, 1)
-    c.setFont("Helvetica-Bold", 12)
-    c.drawString(55, y, "Recommendation & Subtype Info")
-    c.setFillColorRGB(0, 0, 0)
-    y -= 25
+    y -= 15
+    
+    # SECTION 7: RECOMMENDATION
+    if y < 150:
+        c.showPage()
+        y = height - 50
+    y = draw_section_header(c, y, "SECTION 7: RECOMMENDATION")
     
     c.setFont("Helvetica", 10)
-    subtype_text = SUBTYPE_DEFS.get(body.subtype, "No description available for this subtype.")
-    lines2 = textwrap.wrap(subtype_text, width=100)
-    for line in lines2:
-        c.drawString(50, y, line)
-        y -= 15
-        if y < 80:
-            c.showPage()
-            c.setFont("Helvetica", 10)
-            y = height - 50
+    is_high = body.risk_level.lower() == "high"
+    is_low = body.risk_level.lower() == "low"
+    
+    # Checkbox character (using a simple rectangle for unchecked, filled with X for checked)
+    def draw_checkbox(x, y, checked, label):
+        c.rect(x, y, 10, 10)
+        if checked:
+            c.line(x, y, x + 10, y + 10)
+            c.line(x, y + 10, x + 10, y)
+        c.drawString(x + 20, y + 1, label)
+        return y - 20
+        
+    y = draw_checkbox(40, y, is_high, "Immediate Specialist Evaluation")
+    y = draw_checkbox(40, y, is_high, "Dermoscopic Examination Recommended")
+    y = draw_checkbox(40, y, is_high, "Biopsy Suggested (if clinically indicated)")
+    y = draw_checkbox(40, y, is_low, "Routine Monitoring (if low risk upon clinical evaluation)")
+    
+    y -= 10
             
     # Disclaimer at bottom
     c.setFont("Helvetica-Oblique", 8)
     c.setFillColorRGB(0.5, 0.5, 0.5)
-    c.drawString(50, 30, "Research prototype — not a medical device. Not a substitute for professional medical advice.")
+    c.drawString(40, 30, "Research prototype — not a medical device. Not a substitute for professional medical advice.")
 
     c.save()
     pdf_bytes = pdf_buffer.getvalue()

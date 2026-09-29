@@ -10,6 +10,7 @@ import ResultsPage from './pages/ResultsPage';
 import ExplainabilityPage from './pages/ExplainabilityPage';
 import ChatPage from './pages/ChatPage';
 import ReportPage from './pages/ReportPage';
+import TestedResultsPage from './pages/TestedResultsPage';
 import HowToUsePage from './pages/HowToUsePage';
 import SettingsPage from './pages/SettingsPage';
 
@@ -37,6 +38,7 @@ export default function App() {
                 <Route path="/explainability" element={<ExplainabilityPage />} />
                 <Route path="/chat" element={<ChatPage />} />
                 <Route path="/report" element={<ReportPage />} />
+                <Route path="/tested-results" element={<TestedResultsPage />} />
                 <Route path="/how-to-use" element={<HowToUsePage />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="*" element={<Navigate to="/home" replace />} />

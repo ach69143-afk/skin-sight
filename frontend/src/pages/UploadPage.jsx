@@ -35,8 +35,15 @@ export default function UploadPage() {
     try {
       const data = await predict(file);
       data.original_image_url = previewUrl;
-      setResult(data);
-      navigate('/results');
+      
+      // Convert original file to base64 for report generation
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        data.original_image_base64 = reader.result;
+        setResult(data);
+        navigate('/results');
+      };
+      reader.readAsDataURL(file);
     } catch (err) {
       setError(err.message || 'An error occurred during analysis.');
       setIsLoading(false);

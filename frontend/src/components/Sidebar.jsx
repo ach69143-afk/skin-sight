@@ -12,6 +12,7 @@ export default function Sidebar() {
     { name: 'Explainability', path: '/explainability', icon: '🔍' },
     { name: 'Ask Chatbot', path: '/chat', icon: '💬' },
     { name: 'Download Report', path: '/report', icon: '📄' },
+    { name: 'Tested Results', path: '/tested-results', icon: '🧪' },
     { name: 'How to Use', path: '/how-to-use', icon: '❓' },
     { name: 'Settings', path: '/settings', icon: '⚙️' },
   ];
