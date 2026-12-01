@@ -79,9 +79,7 @@ predictor: SkinCancerPredictor | None = None  # populated in lifespan
 async def lifespan(app: FastAPI):
     """Load the SkinCancerPredictor on startup; release on shutdown."""
     global predictor
-    predictor = SkinCancerPredictor(
-        checkpoint_path="models/checkpoint_mt_model_v2.pth"
-    )
+    predictor = SkinCancerPredictor()
     yield
     # Nothing to clean up for a pure-Python/PyTorch predictor, but the
     # hook is here for future resource teardown (e.g. GPU contexts).
@@ -280,7 +278,8 @@ SUBTYPE_DEFS = {
     'Vascular Lesion': 'Growths formed from blood vessels, including hemangiomas, angiomas, and pyogenic granulomas. Usually red, purple, or blue in color. Present from birth or develop over time; almost always benign, though rapidly growing or bleeding ones should be checked.',
     'Melanoma': 'The most dangerous form of skin cancer, arising from melanocytes. Can develop from an existing mole or appear as a new spot. Spreads (metastasizes) faster than other skin cancers if untreated, making early detection critical — 5-year survival exceeds 99% when caught before it spreads, but drops sharply once it does. Primary risk factors: UV exposure, fair skin, family history, many/atypical moles.',
     'Basal Cell Carcinoma': "The most common skin cancer overall, arising from basal cells in the skin's deepest epidermal layer. Grows slowly, rarely spreads to other organs, but can damage surrounding skin/tissue if ignored for years. Often appears as a pearly bump, a sore that won't heal, or a flat scar-like area. Highly treatable via excision, Mohs surgery, or topical therapy.",
-    'Actinic Keratosis / Intraepithelial Carcinoma': "A rough, scaly, sandpaper-textured patch caused by cumulative UV/sun damage. Actinic keratosis is considered precancerous — a small percentage progress to squamous cell carcinoma if untreated. Intraepithelial carcinoma (Bowen's disease) is an early, non-invasive form of squamous cell carcinoma confined to the top skin layer. Both are very treatable when caught at this stage (cryotherapy, topical medication, or minor excision)."
+    'Actinic Keratosis / Intraepithelial Carcinoma': "A rough, scaly, sandpaper-textured patch caused by cumulative UV/sun damage. Actinic keratosis is considered precancerous — a small percentage progress to squamous cell carcinoma if untreated. Intraepithelial carcinoma (Bowen's disease) is an early, non-invasive form of squamous cell carcinoma confined to the top skin layer. Both are very treatable when caught at this stage (cryotherapy, topical medication, or minor excision).",
+    'Squamous Cell Carcinoma': "The second most common form of skin cancer, arising from squamous cells in the epidermis. Often appears as a firm red nodule, a flat scaly lesion, or a sore that crusts and recurs. Treatable with excision or localized therapy when caught early, though invasive lesions carry a higher risk of spread than basal cell carcinoma."
 }
 
 class ReportRequest(BaseModel):

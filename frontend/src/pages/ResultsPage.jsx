@@ -14,6 +14,7 @@ const SUBTYPE_DEFINITIONS = {
   "df": "Dermatofibroma — a small, firm benign nodule that develops in the deeper skin layer, often at the site of a prior minor injury such as an insect bite. It is harmless and removal is cosmetic only.",
   "mel": "Melanoma — the most dangerous form of skin cancer, arising from pigment-producing cells. It can spread (metastasize) rapidly if untreated, but has >99% 5-year survival when caught before it spreads. Early detection is critical.",
   "nv": "Melanocytic Nevus — a common mole made of pigment-producing cells, virtually always harmless. Most people have 10-40 moles; they can be flat or raised and typically appear in childhood or adolescence.",
+  "scc": "Squamous Cell Carcinoma — a common UV-linked skin cancer arising from epidermal squamous cells, often presenting as a firm red nodule or scaly/crusted sore. Early surgical excision is usually curative.",
   "vasc": "Vascular Lesion — a benign growth made of blood vessels, such as a birthmark or angioma. Usually red, purple, or blue in color; almost always benign unless rapidly growing or causing other symptoms."
 };
 

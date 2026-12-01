@@ -10,6 +10,28 @@ import torch.nn.functional as F
 from PIL import Image
 
 
+def preprocess_for_convnext(
+    pil_image: Image.Image,
+    target_size: int = 224,
+    crop_pct: float = 0.875,
+) -> Image.Image:
+    """
+    Aspect-ratio-preserving resize followed by center crop to ``target_size``,
+    matching the Hugging Face ConvNextImageProcessor (shortest_edge=224,
+    crop_pct=0.875 -> resize shortest edge to 256, then center crop 224x224).
+    """
+    rgb = pil_image.convert("RGB")
+    w, h = rgb.size
+    resize_short = int(target_size / crop_pct)
+    scale = resize_short / min(w, h)
+    new_w = int(round(w * scale))
+    new_h = int(round(h * scale))
+    resized = rgb.resize((new_w, new_h), Image.BICUBIC)
+    left = (new_w - target_size) // 2
+    top = (new_h - target_size) // 2
+    return resized.crop((left, top, left + target_size, top + target_size))
+
+
 def remove_hair_and_vignette(pil_image: Image.Image, vignette_crop_frac: float = 0.04) -> Image.Image:
     """
     1) DullRazor-style hair removal via blackhat morphological filter + inpainting.
